@@ -1,6 +1,6 @@
 import { useAuth } from "react-oidc-context";
 import { useState, useEffect } from "react";
-import { BrowserRouter, Routes, Route, NavLink } from "react-router-dom";
+import { BrowserRouter, Routes, Route, NavLink, Navigate } from "react-router-dom";
 import logo from "./cityserve-logo.jpg";
 import "./index.css";
 
@@ -1302,7 +1302,9 @@ function SupervisorDashboard({ token }) {
 /* ── App shell ────────────────────────────────────────────────── */
 
 function AppShell({ auth }) {
-  const token = auth.user?.id_token;
+  const token       = auth.user?.id_token;
+  const groups      = auth.user?.profile?.['cognito:groups'] ?? [];
+  const isSupervisor = groups.includes('supervisors');
 
   return (
     <BrowserRouter>
@@ -1332,12 +1334,14 @@ function AppShell({ auth }) {
               >
                 Worker Portal
               </NavLink>
-              <NavLink
-                to="/supervisor"
-                className={({ isActive }) => "nav-link" + (isActive ? " active" : "")}
-              >
-                Supervisor Dashboard
-              </NavLink>
+              {isSupervisor && (
+                <NavLink
+                  to="/supervisor"
+                  className={({ isActive }) => "nav-link" + (isActive ? " active" : "")}
+                >
+                  Supervisor Dashboard
+                </NavLink>
+              )}
               <div className="nav-divider" />
               <button className="btn-signout" onClick={() => auth.removeUser()}>
                 Sign out
@@ -1348,7 +1352,7 @@ function AppShell({ auth }) {
 
         <Routes>
           <Route path="/"           element={<WorkerPortal token={token} />} />
-          <Route path="/supervisor" element={<SupervisorDashboard token={token} />} />
+          <Route path="/supervisor" element={isSupervisor ? <SupervisorDashboard token={token} /> : <Navigate to="/" replace />} />
         </Routes>
       </div>
     </BrowserRouter>
