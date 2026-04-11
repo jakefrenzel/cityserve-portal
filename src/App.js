@@ -475,8 +475,6 @@ function WorkerPortal({ token }) {
 
   useEffect(() => {
     fetchDevices();
-    const interval = setInterval(fetchDevices, 15000);
-    return () => clearInterval(interval);
   }, []); // eslint-disable-line
 
   const handleSubmit = async () => {
@@ -499,6 +497,11 @@ function WorkerPortal({ token }) {
     setBatchRows(rows => rows.map((r, idx) => idx === i ? { ...r, [field]: value } : r));
 
   const addBatchRow = () => setBatchRows(rows => [...rows, { ...EMPTY_ROW }]);
+
+  const duplicateBatchRow = (i) => setBatchRows(rows => {
+    const copy = { ...rows[i], serialNumber: "", notes: "" };
+    return [...rows.slice(0, i + 1), copy, ...rows.slice(i + 1)];
+  });
 
   const removeBatchRow = (i) => setBatchRows(rows => rows.filter((_, idx) => idx !== i));
 
@@ -633,7 +636,10 @@ function WorkerPortal({ token }) {
                         <td><input className="form-control form-control-sm" placeholder="Worker name" value={row.assignedWorker} onChange={e => updateBatchRow(i, "assignedWorker", e.target.value)} /></td>
                         <td><input className="form-control form-control-sm" placeholder="Optional notes" value={row.notes} onChange={e => updateBatchRow(i, "notes", e.target.value)} /></td>
                         <td>
-                          <button className="btn btn-ghost btn-sm" onClick={() => removeBatchRow(i)} disabled={batchRows.length === 1} title="Remove row">✕</button>
+                          <div style={{ display: "flex", gap: 4 }}>
+                            <button className="btn btn-ghost btn-sm" onClick={() => duplicateBatchRow(i)} title="Duplicate row (clears serial no. and notes)">⧉</button>
+                            <button className="btn btn-ghost btn-sm" onClick={() => removeBatchRow(i)} disabled={batchRows.length === 1} title="Remove row">✕</button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -1039,8 +1045,6 @@ function SupervisorDashboard({ token }) {
 
   useEffect(() => {
     fetchDevices();
-    const interval = setInterval(fetchDevices, 15000);
-    return () => clearInterval(interval);
   }, []); // eslint-disable-line
 
   const confirmDestroy = async (device) => {

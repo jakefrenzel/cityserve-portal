@@ -790,7 +790,16 @@ a.cert-link:hover { opacity: 0.75; }
 
 .btn-refresh:hover { background: var(--gray-100); color: var(--gray-700); border-color: var(--gray-300); }
 
-.btn-refresh--spinning { animation: spin 0.7s linear infinite; color: var(--primary); }
+.btn-refresh--spinning { color: transparent; position: relative; pointer-events: none; }
+.btn-refresh--spinning::after {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border: 2px solid var(--gray-300);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
 
 /* ── Empty state ─────────────────────────── */
 .empty-state {
