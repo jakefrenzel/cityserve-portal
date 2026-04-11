@@ -1,0 +1,23 @@
+{
+  "dev": {
+    "awscloudformation": {
+      "AuthRoleName": "amplify-cityserveportal-dev-e4fdd-authRole",
+      "UnauthRoleArn": "arn:aws:iam::609683902806:role/amplify-cityserveportal-dev-e4fdd-unauthRole",
+      "AuthRoleArn": "arn:aws:iam::609683902806:role/amplify-cityserveportal-dev-e4fdd-authRole",
+      "Region": "us-east-1",
+      "DeploymentBucketName": "amplify-cityserveportal-dev-e4fdd-deployment",
+      "UnauthRoleName": "amplify-cityserveportal-dev-e4fdd-unauthRole",
+      "StackName": "amplify-cityserveportal-dev-e4fdd",
+      "StackId": "arn:aws:cloudformation:us-east-1:609683902806:stack/amplify-cityserveportal-dev-e4fdd/f390f6b0-3547-11f1-8a14-0e7042fdcd5b",
+      "AmplifyAppId": "d2ta32vpti4mo7"
+    },
+    "categories": {
+      "hosting": {
+        "amplifyhosting": {
+          "appId": "d2ta32vpti4mo7",
+          "type": "manual"
+        }
+      }
+    }
+  }
+}
