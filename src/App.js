@@ -443,6 +443,7 @@ function WorkerPortal({ token }) {
   const [search,       setSearch]       = useState("");
   const [filterStatus, setFilterStatus] = useState("");
   const [filterNist,   setFilterNist]   = useState("");
+  const [filterType,   setFilterType]   = useState("");
   const [sortCol,      setSortCol]      = useState("createdAt");
   const [sortDir,      setSortDir]      = useState("desc");
 
@@ -473,10 +474,10 @@ function WorkerPortal({ token }) {
   }, []); // eslint-disable-line
 
   const handleSubmit = async () => {
-    if (!form.deviceType || !form.storageType || !form.nistMethod || !form.assignedWorker) return;
+    if (!form.deviceType || !form.storageType || !form.nistMethod || !form.assignedWorker || !form.serialNumber) return;
     setSubmitting(true);
     try {
-      const res  = await fetch(`${API_URL}/devices`, { method: "POST", headers, body: JSON.stringify(form) });
+      const res  = await fetch(`${API_URL}/devices`, { method: "POST", headers, body: JSON.stringify({ ...form, wipeMethod }) });
       const data = await res.json();
       setMessage(`Device ${data.deviceId} registered successfully.`);
       setForm({ deviceType: "", storageType: "", nistMethod: "", assignedWorker: "", serialNumber: "", makeModel: "" });
@@ -695,6 +696,7 @@ function WorkerPortal({ token }) {
           .filter(d =>
             (!filterStatus || d.status === filterStatus) &&
             (!filterNist   || d.nistMethod === filterNist) &&
+            (!filterType   || d.deviceType === filterType) &&
             (!q            || d.deviceId?.toLowerCase().includes(q) || d.assignedWorker?.toLowerCase().includes(q))
           )
           .sort((a, b) => {
@@ -702,7 +704,7 @@ function WorkerPortal({ token }) {
             const cmp = fn(a) < fn(b) ? -1 : fn(a) > fn(b) ? 1 : 0;
             return sortDir === "asc" ? cmp : -cmp;
           });
-        const hasFilters = search || filterStatus || filterNist;
+        const hasFilters = search || filterStatus || filterNist || filterType;
 
         return (
           <div className="card">
@@ -741,8 +743,15 @@ function WorkerPortal({ token }) {
                 <option value="Purge">Purge</option>
                 <option value="Destroy">Destroy</option>
               </select>
+              <select className="form-control filter-select" value={filterType} onChange={e => setFilterType(e.target.value)}>
+                <option value="">All device types</option>
+                <option value="laptop">Laptop</option>
+                <option value="desktop">Desktop</option>
+                <option value="tablet">Tablet</option>
+                <option value="mobile">Mobile</option>
+              </select>
               {hasFilters && (
-                <button className="btn btn-ghost btn-sm" onClick={() => { setSearch(""); setFilterStatus(""); setFilterNist(""); }}>Clear</button>
+                <button className="btn btn-ghost btn-sm" onClick={() => { setSearch(""); setFilterStatus(""); setFilterNist(""); setFilterType(""); }}>Clear</button>
               )}
             </div>
 
@@ -765,6 +774,8 @@ function WorkerPortal({ token }) {
                     <tr>
                       {[
                         { key: "deviceId",      label: "Device ID" },
+                        { key: "makeModel",     label: "Make / Model" },
+                        { key: "serialNumber",  label: "Serial no." },
                         { key: "deviceType",    label: "Type" },
                         { key: "storageType",   label: "Storage" },
                         { key: "nistMethod",    label: "NIST method" },
@@ -782,6 +793,8 @@ function WorkerPortal({ token }) {
                     {filtered.map(d => (
                       <tr key={d.deviceId}>
                         <td><span className="cell-mono">{d.deviceId}</span></td>
+                        <td>{d.makeModel || <span className="cell-dim">Unknown</span>}</td>
+                        <td><span className="cell-mono">{d.serialNumber || <span className="cell-dim">Not recorded</span>}</span></td>
                         <td style={{ textTransform: "capitalize" }}>{d.deviceType}</td>
                         <td>{d.storageType}</td>
                         <td><NistTag method={d.nistMethod} /></td>
@@ -791,7 +804,7 @@ function WorkerPortal({ token }) {
                           <button
                             className="btn btn-outline btn-sm"
                             disabled={d.status === "completed" || d.status === "sanitizing"}
-                            onClick={() => setProcessModal({ ...d, wipeMethod })}
+                            onClick={() => setProcessModal({ ...d, wipeMethod: d.wipeMethod || wipeMethod })}
                           >
                             {d.status === "completed"
                               ? "✓ Done"
@@ -893,13 +906,19 @@ function SupervisorDashboard({ token }) {
   }, []); // eslint-disable-line
 
   const generateCert = async (device) => {
+    const win = window.open("", "_blank");
     const res  = await fetch(`${API_URL}/devices/cert`, {
       method: "POST",
       headers,
       body: JSON.stringify({ deviceId: device.deviceId, createdAt: device.createdAt }),
     });
     const data = await res.json();
-    window.open(data.certUrl, "_blank");
+    if (data.certUrl) {
+      if (win) win.location.href = data.certUrl;
+      else window.open(data.certUrl, "_blank");
+    } else if (win) {
+      win.close();
+    }
     fetchDevices();
   };
 
