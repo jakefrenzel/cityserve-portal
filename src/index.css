@@ -528,6 +528,32 @@ select.form-control {
   font-style: italic;
 }
 
+.field-required {
+  font-size: 10px;
+  font-weight: 600;
+  color: #b45309;
+  background: #fef3c7;
+  padding: 1px 6px;
+  border-radius: var(--r-full);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  margin-left: 6px;
+  font-style: normal;
+}
+
+.field-auto {
+  font-size: 10px;
+  font-weight: 600;
+  color: #15803d;
+  background: #dcfce7;
+  padding: 1px 6px;
+  border-radius: var(--r-full);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  margin-left: 6px;
+  font-style: normal;
+}
+
 .form-actions {
   display: flex;
   align-items: center;
@@ -741,6 +767,27 @@ a.cert-link {
 a.cert-link:hover { opacity: 0.75; }
 
 .not-ready { font-size: 12px; color: var(--gray-400); }
+
+/* ── Refresh button ──────────────────────── */
+.btn-refresh {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r);
+  border: 1px solid var(--gray-200);
+  background: none;
+  color: var(--gray-500);
+  font-size: 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+}
+
+.btn-refresh:hover { background: var(--gray-100); color: var(--gray-700); border-color: var(--gray-300); }
+
+.btn-refresh--spinning { animation: spin 0.7s linear infinite; color: var(--primary); }
 
 /* ── Empty state ─────────────────────────── */
 .empty-state {

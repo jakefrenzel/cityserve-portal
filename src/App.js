@@ -424,7 +424,7 @@ function StepsChain({ steps }) {
 
 function WorkerPortal({ token }) {
   const [devices, setDevices]   = useState([]);
-  const [form, setForm]         = useState({ deviceType: "", storageType: "", nistMethod: "", assignedWorker: "" });
+  const [form, setForm]         = useState({ deviceType: "", storageType: "", nistMethod: "", assignedWorker: "", serialNumber: "", makeModel: "" });
   const [message, setMessage]         = useState("");
   const [submitting, setSubmitting]   = useState(false);
   const [processModal, setProcessModal] = useState(null);
@@ -446,6 +446,9 @@ function WorkerPortal({ token }) {
   const [sortCol,      setSortCol]      = useState("createdAt");
   const [sortDir,      setSortDir]      = useState("desc");
 
+  const [refreshing, setRefreshing] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState(null);
+
   const headers = { "Content-Type": "application/json", Authorization: token };
 
   const fetchDevices = async () => {
@@ -453,10 +456,21 @@ function WorkerPortal({ token }) {
       const res  = await fetch(`${API_URL}/devices`, { headers });
       const data = await res.json();
       setDevices(data.devices ?? []);
+      setLastUpdated(new Date());
     } catch (_) {}
   };
 
-  useEffect(() => { fetchDevices(); }, []); // eslint-disable-line
+  const refresh = async () => {
+    setRefreshing(true);
+    await fetchDevices();
+    setRefreshing(false);
+  };
+
+  useEffect(() => {
+    fetchDevices();
+    const interval = setInterval(fetchDevices, 15000);
+    return () => clearInterval(interval);
+  }, []); // eslint-disable-line
 
   const handleSubmit = async () => {
     if (!form.deviceType || !form.storageType || !form.nistMethod || !form.assignedWorker) return;
@@ -465,7 +479,8 @@ function WorkerPortal({ token }) {
       const res  = await fetch(`${API_URL}/devices`, { method: "POST", headers, body: JSON.stringify(form) });
       const data = await res.json();
       setMessage(`Device ${data.deviceId} registered successfully.`);
-      setForm({ deviceType: "", storageType: "", nistMethod: "", assignedWorker: "" });
+      setForm({ deviceType: "", storageType: "", nistMethod: "", assignedWorker: "", serialNumber: "", makeModel: "" });
+      setWipeMethod("");
       fetchDevices();
     } finally {
       setSubmitting(false);
@@ -554,7 +569,7 @@ function WorkerPortal({ token }) {
             <>
               <div className="form-group" style={{ marginBottom: 16 }}>
                 <label className="form-label">Step 2 — Device lookup</label>
-                <DeviceLookup onSelect={d => setForm(f => ({ ...f, deviceType: d.deviceType, storageType: d.storageType, nistMethod: d.nistMethod }))} />
+                <DeviceLookup onSelect={d => setForm(f => ({ ...f, deviceType: d.deviceType, storageType: d.storageType, nistMethod: d.nistMethod, makeModel: d.name }))} />
                 <p className="nist-hint">Start typing the device model to auto-fill the fields below.</p>
               </div>
 
@@ -634,11 +649,31 @@ function WorkerPortal({ token }) {
                   />
                 </div>
 
+                <div className="form-group">
+                  <label className="form-label">Serial number <span className="field-required">Required for NIST compliance</span></label>
+                  <input
+                    className="form-control"
+                    placeholder="Found on label on bottom of device or inside battery bay…"
+                    value={form.serialNumber}
+                    onChange={e => setForm({ ...form, serialNumber: e.target.value })}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">Make and model <span className="field-auto">Auto-filled from lookup</span></label>
+                  <input
+                    className="form-control"
+                    placeholder="e.g. Dell Latitude 5510…"
+                    value={form.makeModel}
+                    onChange={e => setForm({ ...form, makeModel: e.target.value })}
+                  />
+                </div>
+
                 <div className="form-group span-2 form-actions">
                   <button
                     className="btn btn-primary"
                     onClick={handleSubmit}
-                    disabled={submitting || !form.deviceType || !form.storageType || !form.nistMethod || !form.assignedWorker}
+                    disabled={submitting || !form.deviceType || !form.storageType || !form.nistMethod || !form.assignedWorker || !form.serialNumber}
                   >
                     {submitting ? "Registering…" : "Register device"}
                   </button>
@@ -673,11 +708,17 @@ function WorkerPortal({ token }) {
           <div className="card">
             <div className="card-header">
               <h2 className="card-title">My assigned devices</h2>
-              <span className="card-subtitle">
-                {filtered.length !== devices.length
-                  ? `${filtered.length} of ${devices.length} total`
-                  : `${devices.length} total`}
-              </span>
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                {lastUpdated && (
+                  <span className="card-subtitle">Updated {lastUpdated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                )}
+                <span className="card-subtitle">
+                  {filtered.length !== devices.length
+                    ? `${filtered.length} of ${devices.length} total`
+                    : `${devices.length} total`}
+                </span>
+                <button className={`btn-refresh ${refreshing ? "btn-refresh--spinning" : ""}`} onClick={refresh} title="Refresh">↻</button>
+              </div>
             </div>
 
             <div className="filter-bar">
@@ -786,13 +827,15 @@ function WorkerPortal({ token }) {
 /* ── Supervisor Dashboard ─────────────────────────────────────── */
 
 const SORT_KEYS = {
-  deviceId:     d => d.deviceId ?? "",
-  deviceType:   d => d.deviceType ?? "",
-  storageType:  d => d.storageType ?? "",
-  nistMethod:   d => d.nistMethod ?? "",
+  deviceId:       d => d.deviceId ?? "",
+  deviceType:     d => d.deviceType ?? "",
+  makeModel:      d => d.makeModel ?? "",
+  serialNumber:   d => d.serialNumber ?? "",
+  storageType:    d => d.storageType ?? "",
+  nistMethod:     d => d.nistMethod ?? "",
   assignedWorker: d => d.assignedWorker ?? "",
-  createdAt:    d => d.createdAt ?? "",
-  status:       d => d.status ?? "",
+  createdAt:      d => d.createdAt ?? "",
+  status:         d => d.status ?? "",
 };
 
 function SortIcon({ col, sortCol, sortDir }) {
@@ -814,6 +857,10 @@ function SupervisorDashboard({ token }) {
   const [sortCol, setSortCol] = useState("createdAt");
   const [sortDir, setSortDir] = useState("desc");
 
+  // Refresh state
+  const [refreshing,   setRefreshing]   = useState(false);
+  const [lastUpdated,  setLastUpdated]  = useState(null);
+
   const headers = { "Content-Type": "application/json", Authorization: token };
 
   const fetchDevices = async () => {
@@ -829,10 +876,21 @@ function SupervisorDashboard({ token }) {
         pending_destroy: all.filter(d => d.status === "pending_destroy").length,
         sanitizing:      all.filter(d => d.status === "sanitizing").length,
       });
+      setLastUpdated(new Date());
     } catch (_) {}
   };
 
-  useEffect(() => { fetchDevices(); }, []); // eslint-disable-line
+  const refresh = async () => {
+    setRefreshing(true);
+    await fetchDevices();
+    setRefreshing(false);
+  };
+
+  useEffect(() => {
+    fetchDevices();
+    const interval = setInterval(fetchDevices, 15000);
+    return () => clearInterval(interval);
+  }, []); // eslint-disable-line
 
   const generateCert = async (device) => {
     const res  = await fetch(`${API_URL}/devices/cert`, {
@@ -922,11 +980,17 @@ function SupervisorDashboard({ token }) {
       <div className="card">
         <div className="card-header">
           <h2 className="card-title">All devices</h2>
-          <span className="card-subtitle">
-            {filtered.length !== devices.length
-              ? `${filtered.length} of ${devices.length} records`
-              : `${devices.length} records`}
-          </span>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            {lastUpdated && (
+              <span className="card-subtitle">Updated {lastUpdated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+            )}
+            <span className="card-subtitle">
+              {filtered.length !== devices.length
+                ? `${filtered.length} of ${devices.length} records`
+                : `${devices.length} records`}
+            </span>
+            <button className={`btn-refresh ${refreshing ? "btn-refresh--spinning" : ""}`} onClick={refresh} title="Refresh">↻</button>
+          </div>
         </div>
 
         {/* Filter bar */}
@@ -981,7 +1045,8 @@ function SupervisorDashboard({ token }) {
                 <tr>
                   {[
                     { key: "deviceId",       label: "Device ID" },
-                    { key: "deviceType",     label: "Type" },
+                    { key: "makeModel",      label: "Make / Model" },
+                    { key: "serialNumber",   label: "Serial no." },
                     { key: "storageType",    label: "Storage" },
                     { key: "nistMethod",     label: "NIST method" },
                     { key: "assignedWorker", label: "Worker" },
@@ -1001,7 +1066,8 @@ function SupervisorDashboard({ token }) {
                 {filtered.map(d => (
                   <tr key={d.deviceId}>
                     <td><span className="cell-mono">{d.deviceId}</span></td>
-                    <td style={{ textTransform: "capitalize" }}>{d.deviceType}</td>
+                    <td>{d.makeModel || <span className="cell-dim">Unknown</span>}</td>
+                    <td><span className="cell-mono">{d.serialNumber || <span className="cell-dim">Not recorded</span>}</span></td>
                     <td>{d.storageType}</td>
                     <td><NistTag method={d.nistMethod} /></td>
                     <td>{d.assignedWorker}</td>
