@@ -1263,11 +1263,15 @@ function SupervisorDashboard({ token }) {
                     <td>{d.notes ? <span className="cell-note" title={d.notes}>{d.notes}</span> : <span className="cell-dim">—</span>}</td>
                     <td><StepsChain steps={d.steps} /></td>
                     <td>
-                      {d.autoReported && (
-                        <span className="badge-auto-reported" title={`Auto-reported by nwipe at ${d.wipeTimestamp ?? "unknown time"}`}>
-                          Auto-reported
-                        </span>
-                      )}
+                      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                        {d.wipeMethod && <span style={{ textTransform: "capitalize", fontSize: 13 }}>{d.wipeMethod.replace("-", " ")}</span>}
+                        {d.autoReported && (
+                          <span className="badge-auto-reported" title={`Auto-reported by nwipe at ${d.wipeTimestamp ?? "unknown time"}`}>
+                            Auto-reported
+                          </span>
+                        )}
+                        {!d.wipeMethod && !d.autoReported && <span className="cell-dim">—</span>}
+                      </div>
                     </td>
                     <td>
                       {d.status === "completed" ? (
