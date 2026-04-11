@@ -1,43 +1,475 @@
 import { useAuth } from "react-oidc-context";
 import { useState, useEffect } from "react";
-import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
+import { BrowserRouter, Routes, Route, NavLink } from "react-router-dom";
+import logo from "./cityserve-logo.jpg";
+import "./index.css";
 
 const API_URL = "https://wbcfke1bch.execute-api.us-east-1.amazonaws.com/dev";
 
-function WorkerPortal({ token }) {
-  const [devices, setDevices] = useState([]);
-  const [form, setForm] = useState({
-    deviceType: "",
-    storageType: "",
-    nistMethod: "",
-    assignedWorker: "",
-  });
-  const [message, setMessage] = useState("");
+/* ── Device lookup database ───────────────────────────────────── */
+// deviceType: laptop | desktop | tablet | mobile
+// storageType: HDD | SSD | NVMe
+// nistMethod: Clear | Purge | Destroy
 
-  const headers = {
-    "Content-Type": "application/json",
-    "Authorization": token
+const DEVICE_DB = [
+  // iPhones
+  { name: "iPhone 16 Pro / Pro Max",  deviceType: "mobile",  storageType: "SSD", nistMethod: "Purge" },
+  { name: "iPhone 16 / Plus",         deviceType: "mobile",  storageType: "SSD", nistMethod: "Purge" },
+  { name: "iPhone 15 Pro / Pro Max",  deviceType: "mobile",  storageType: "SSD", nistMethod: "Purge" },
+  { name: "iPhone 15 / Plus",         deviceType: "mobile",  storageType: "SSD", nistMethod: "Purge" },
+  { name: "iPhone 14 Pro / Pro Max",  deviceType: "mobile",  storageType: "SSD", nistMethod: "Purge" },
+  { name: "iPhone 14 / Plus",         deviceType: "mobile",  storageType: "SSD", nistMethod: "Purge" },
+  { name: "iPhone 13 Pro / Pro Max",  deviceType: "mobile",  storageType: "SSD", nistMethod: "Purge" },
+  { name: "iPhone 13 / Mini",         deviceType: "mobile",  storageType: "SSD", nistMethod: "Purge" },
+  { name: "iPhone 12 Pro / Pro Max",  deviceType: "mobile",  storageType: "SSD", nistMethod: "Purge" },
+  { name: "iPhone 12 / Mini",         deviceType: "mobile",  storageType: "SSD", nistMethod: "Purge" },
+  { name: "iPhone 11 Pro / Pro Max",  deviceType: "mobile",  storageType: "SSD", nistMethod: "Purge" },
+  { name: "iPhone 11",                deviceType: "mobile",  storageType: "SSD", nistMethod: "Purge" },
+  { name: "iPhone XS / XS Max",       deviceType: "mobile",  storageType: "SSD", nistMethod: "Purge" },
+  { name: "iPhone XR",                deviceType: "mobile",  storageType: "SSD", nistMethod: "Purge" },
+  { name: "iPhone X",                 deviceType: "mobile",  storageType: "SSD", nistMethod: "Purge" },
+  { name: "iPhone SE (all models)",   deviceType: "mobile",  storageType: "SSD", nistMethod: "Purge" },
+  { name: "iPhone 8 / 8 Plus",        deviceType: "mobile",  storageType: "SSD", nistMethod: "Purge" },
+  { name: "iPhone 7 / 7 Plus",        deviceType: "mobile",  storageType: "SSD", nistMethod: "Purge" },
+  { name: "iPhone 6s / 6s Plus",      deviceType: "mobile",  storageType: "SSD", nistMethod: "Purge" },
+  // iPads
+  { name: "iPad Pro (M4)",            deviceType: "tablet",  storageType: "NVMe", nistMethod: "Purge" },
+  { name: "iPad Pro (M2 / M1)",       deviceType: "tablet",  storageType: "NVMe", nistMethod: "Purge" },
+  { name: "iPad Pro (2018-2021)",      deviceType: "tablet",  storageType: "SSD",  nistMethod: "Purge" },
+  { name: "iPad Air (M2 / M1)",        deviceType: "tablet",  storageType: "SSD",  nistMethod: "Purge" },
+  { name: "iPad Air (4th / 5th gen)", deviceType: "tablet",  storageType: "SSD",  nistMethod: "Purge" },
+  { name: "iPad (9th / 10th gen)",    deviceType: "tablet",  storageType: "SSD",  nistMethod: "Purge" },
+  { name: "iPad Mini (6th gen)",      deviceType: "tablet",  storageType: "SSD",  nistMethod: "Purge" },
+  { name: "iPad Mini (5th gen)",      deviceType: "tablet",  storageType: "SSD",  nistMethod: "Purge" },
+  // MacBooks
+  { name: "MacBook Air (M3 / M2)",    deviceType: "laptop",  storageType: "NVMe", nistMethod: "Purge" },
+  { name: "MacBook Air (M1)",         deviceType: "laptop",  storageType: "NVMe", nistMethod: "Purge" },
+  { name: "MacBook Air (2017-2019)",   deviceType: "laptop",  storageType: "SSD",  nistMethod: "Purge" },
+  { name: "MacBook Pro (M3 / M2 / M1)", deviceType: "laptop", storageType: "NVMe", nistMethod: "Purge" },
+  { name: "MacBook Pro (2016-2020)",   deviceType: "laptop",  storageType: "SSD",  nistMethod: "Purge" },
+  { name: "MacBook Pro (pre-2016)",    deviceType: "laptop",  storageType: "HDD",  nistMethod: "Clear" },
+  // Chromebooks
+  { name: "Chromebook (generic)",      deviceType: "laptop",  storageType: "SSD",  nistMethod: "Purge" },
+  { name: "HP Chromebook",             deviceType: "laptop",  storageType: "SSD",  nistMethod: "Purge" },
+  { name: "Dell Chromebook",           deviceType: "laptop",  storageType: "SSD",  nistMethod: "Purge" },
+  { name: "Lenovo Chromebook",         deviceType: "laptop",  storageType: "SSD",  nistMethod: "Purge" },
+  { name: "Acer Chromebook",           deviceType: "laptop",  storageType: "SSD",  nistMethod: "Purge" },
+  { name: "ASUS Chromebook",           deviceType: "laptop",  storageType: "SSD",  nistMethod: "Purge" },
+  // Dell laptops
+  { name: "Dell Latitude (2019+)",     deviceType: "laptop",  storageType: "SSD",  nistMethod: "Purge" },
+  { name: "Dell Latitude (pre-2019)",  deviceType: "laptop",  storageType: "HDD",  nistMethod: "Clear" },
+  { name: "Dell XPS 13 / 15",         deviceType: "laptop",  storageType: "NVMe", nistMethod: "Purge" },
+  { name: "Dell Inspiron (2018+)",     deviceType: "laptop",  storageType: "SSD",  nistMethod: "Purge" },
+  { name: "Dell Inspiron (pre-2018)",  deviceType: "laptop",  storageType: "HDD",  nistMethod: "Clear" },
+  { name: "Dell OptiPlex (desktop)",   deviceType: "desktop", storageType: "HDD",  nistMethod: "Clear" },
+  // HP laptops
+  { name: "HP EliteBook (2018+)",      deviceType: "laptop",  storageType: "SSD",  nistMethod: "Purge" },
+  { name: "HP EliteBook (pre-2018)",   deviceType: "laptop",  storageType: "HDD",  nistMethod: "Clear" },
+  { name: "HP ProBook (2018+)",        deviceType: "laptop",  storageType: "SSD",  nistMethod: "Purge" },
+  { name: "HP ProBook (pre-2018)",     deviceType: "laptop",  storageType: "HDD",  nistMethod: "Clear" },
+  { name: "HP Pavilion (2019+)",       deviceType: "laptop",  storageType: "SSD",  nistMethod: "Purge" },
+  { name: "HP Pavilion (pre-2019)",    deviceType: "laptop",  storageType: "HDD",  nistMethod: "Clear" },
+  { name: "HP EliteDesk (desktop)",    deviceType: "desktop", storageType: "HDD",  nistMethod: "Clear" },
+  // Lenovo
+  { name: "Lenovo ThinkPad (2019+)",   deviceType: "laptop",  storageType: "SSD",  nistMethod: "Purge" },
+  { name: "Lenovo ThinkPad (pre-2019)", deviceType: "laptop", storageType: "HDD",  nistMethod: "Clear" },
+  { name: "Lenovo IdeaPad (2019+)",    deviceType: "laptop",  storageType: "SSD",  nistMethod: "Purge" },
+  { name: "Lenovo IdeaPad (pre-2019)", deviceType: "laptop",  storageType: "HDD",  nistMethod: "Clear" },
+  { name: "Lenovo ThinkCentre (desktop)", deviceType: "desktop", storageType: "HDD", nistMethod: "Clear" },
+  // Microsoft Surface
+  { name: "Surface Pro (2017+)",       deviceType: "tablet",  storageType: "SSD",  nistMethod: "Purge" },
+  { name: "Surface Laptop (all)",      deviceType: "laptop",  storageType: "SSD",  nistMethod: "Purge" },
+  { name: "Surface Go (all)",          deviceType: "tablet",  storageType: "SSD",  nistMethod: "Purge" },
+  // Android phones
+  { name: "Samsung Galaxy S (any)",    deviceType: "mobile",  storageType: "SSD",  nistMethod: "Purge" },
+  { name: "Samsung Galaxy A (any)",    deviceType: "mobile",  storageType: "SSD",  nistMethod: "Purge" },
+  { name: "Google Pixel (any)",        deviceType: "mobile",  storageType: "SSD",  nistMethod: "Purge" },
+  { name: "OnePlus (any)",             deviceType: "mobile",  storageType: "SSD",  nistMethod: "Purge" },
+  // Android tablets
+  { name: "Samsung Galaxy Tab (any)",  deviceType: "tablet",  storageType: "SSD",  nistMethod: "Purge" },
+  { name: "Amazon Fire tablet (any)",  deviceType: "tablet",  storageType: "SSD",  nistMethod: "Purge" },
+];
+
+function DeviceLookup({ onSelect }) {
+  const [query, setQuery]   = useState("");
+  const [open, setOpen]     = useState(false);
+
+  const results = query.length >= 2
+    ? DEVICE_DB.filter(d => d.name.toLowerCase().includes(query.toLowerCase())).slice(0, 8)
+    : [];
+
+  const pick = (device) => {
+    onSelect(device);
+    setQuery(device.name);
+    setOpen(false);
   };
+
+  const nistColors = { Clear: "#1e40af", Purge: "#5b21b6", Destroy: "#991b1b" };
+  const nistBg     = { Clear: "#ede9fe", Purge: "#ede9fe", Destroy: "#fee2e2" };
+
+  return (
+    <div className="device-lookup">
+      <input
+        className="form-control"
+        placeholder='Search device model, e.g. "iPhone 13" or "Chromebook"'
+        value={query}
+        onChange={e => { setQuery(e.target.value); setOpen(true); }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        autoComplete="off"
+      />
+      {open && results.length > 0 && (
+        <div className="lookup-dropdown">
+          {results.map((d, i) => (
+            <button key={i} className="lookup-item" onMouseDown={() => pick(d)}>
+              <span className="lookup-name">{d.name}</span>
+              <span className="lookup-tags">
+                <span className="lookup-tag">{d.deviceType}</span>
+                <span className="lookup-tag">{d.storageType}</span>
+                <span className="lookup-tag" style={{ background: nistBg[d.nistMethod], color: nistColors[d.nistMethod] }}>
+                  NIST: {d.nistMethod}
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+      {query.length >= 2 && results.length === 0 && open && (
+        <div className="lookup-dropdown">
+          <div className="lookup-empty">No match found. Fill in the fields below manually.</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ── Helpers ──────────────────────────────────────────────────── */
+
+function StatusBadge({ status }) {
+  const labels = {
+    completed:       "Completed",
+    intake:          "Intake",
+    pending_destroy: "Pending Destroy",
+    sanitizing:      "Sanitizing",
+  };
+  return (
+    <span className={`badge badge-${status}`}>
+      <span className="badge-dot" />
+      {labels[status] ?? status}
+    </span>
+  );
+}
+
+function NistTag({ method }) {
+  const labels = {
+    Clear:   "Clear: overwrite",
+    Purge:   "Purge: crypto erase",
+    Destroy: "Destroy: physical",
+  };
+  return <span className={`nist-tag nist-${method}`}>{labels[method] ?? method}</span>;
+}
+
+/* ── Process step definitions ─────────────────────────────────── */
+
+const a = (text) => ({ type: "action", text }); // checkbox step
+const n = (text) => ({ type: "note",   text }); // info note, no checkbox
+
+const PROCESS_STEPS = {
+  Clear: {
+    usb: [
+      n("Leave the device fully assembled. The drive does not need to be removed."),
+      a("Insert the ShredOS USB into any USB port on the device."),
+      a("Power on the device and press the boot menu key: F12 (Dell/HP), F2 (Lenovo), or hold Option (Mac)."),
+      a("Select the ShredOS USB as the boot device from the menu."),
+      n("ShredOS will load and auto-detect the internal hard drive."),
+      a("In the ShredOS terminal, set CITYSERVE_DEVICE_ID to this device's ID, then start nwipe."),
+      a("Confirm the correct internal drive is selected. Do not select the USB stick."),
+      n("nwipe will run the DoD overwrite pattern. This can take 30 to 90 minutes. Do not interrupt or power off."),
+      n("When nwipe finishes, it will automatically report completion to the portal."),
+      a("Confirm the portal shows this device as completed, then label and bag the device."),
+    ],
+    station: [
+      a("Power off the device completely and unplug it."),
+      a("Open the device casing and remove the hard drive (HDD). Ask a supervisor if you are unsure how."),
+      a("Carry the HDD to the wiping station and connect it to the SATA dock."),
+      a("At the wiping station terminal, set CITYSERVE_DEVICE_ID to this device's ID."),
+      a("In nwipe, confirm the correct drive is highlighted before starting."),
+      a("Start nwipe with the DoD overwrite pattern. Do not interrupt or power off the station."),
+      n("This can take 30 to 90 minutes depending on the drive size."),
+      n("When nwipe finishes, it will automatically report completion to the portal."),
+      a("Confirm the portal shows this device as completed."),
+      a("Label the drive with the device ID, today's date, and your initials."),
+    ],
+  },
+  Purge: {
+    usb: {
+      SSD: [
+        n("Leave the device fully assembled. The drive does not need to be removed."),
+        a("Insert the ShredOS USB into any USB port on the device."),
+        a("Power on the device and press the boot menu key: F12 (Dell/HP), F2 (Lenovo), or hold Option (Mac)."),
+        a("Select the ShredOS USB as the boot device from the menu."),
+        n("ShredOS will auto-detect the internal SSD."),
+        a("In the ShredOS terminal, set CITYSERVE_DEVICE_ID to this device's ID, then start nwipe."),
+        a("Confirm the correct internal drive is selected. Do not select the USB stick."),
+        n("nwipe will run ATA Secure Erase on the SSD. This usually takes under 5 minutes. Do not interrupt."),
+        n("When nwipe finishes, it will automatically report completion to the portal."),
+        a("Confirm the portal shows this device as completed, then label and bag the device."),
+      ],
+      NVMe: [
+        n("Leave the device fully assembled. The drive does not need to be removed."),
+        a("Insert the ShredOS USB into any USB port on the device."),
+        a("Power on the device and press the boot menu key: F12 (Dell/HP), F2 (Lenovo), or hold Option (Mac)."),
+        a("Select the ShredOS USB as the boot device from the menu."),
+        n("ShredOS will auto-detect the NVMe drive."),
+        a("In the ShredOS terminal, set CITYSERVE_DEVICE_ID to this device's ID, then start nwipe."),
+        a("Confirm the correct internal drive is selected. Do not select the USB stick."),
+        n("nwipe will run NVMe crypto erase. This usually takes under 5 minutes. Do not interrupt."),
+        n("When nwipe finishes, it will automatically report completion to the portal."),
+        a("Confirm the portal shows this device as completed, then label and bag the device."),
+      ],
+    },
+    station: {
+      SSD: [
+        a("Power off the device completely and unplug it."),
+        a("Open the device casing and remove the SSD. Ask a supervisor if you are unsure how."),
+        a("Carry the SSD to the wiping station and connect it to the SATA or USB dock."),
+        a("At the wiping station terminal, set CITYSERVE_DEVICE_ID to this device's ID."),
+        a("In nwipe, confirm the correct SSD is highlighted before starting."),
+        a("Start nwipe with ATA Secure Erase."),
+        n("This usually takes under 5 minutes. Do not interrupt."),
+        n("When nwipe finishes, it will automatically report completion to the portal."),
+        a("Confirm the portal shows this device as completed."),
+        a("Label the drive with the device ID, today's date, and your initials."),
+      ],
+      NVMe: [
+        a("Power off the device completely and unplug it."),
+        a("Open the device casing and remove the NVMe drive. Ask a supervisor if you are unsure how."),
+        a("Carry the NVMe drive to the wiping station and connect it via the NVMe enclosure or adapter."),
+        a("At the wiping station terminal, set CITYSERVE_DEVICE_ID to this device's ID."),
+        a("In nwipe, confirm the correct NVMe drive is highlighted before starting."),
+        a("Start nwipe with NVMe crypto erase."),
+        n("This usually takes under 5 minutes. Do not interrupt."),
+        n("When nwipe finishes, it will automatically report completion to the portal."),
+        a("Confirm the portal shows this device as completed."),
+        a("Label the drive with the device ID, today's date, and your initials."),
+      ],
+    },
+    mobile: [
+      n("Make sure the device is fully charged or plugged in before starting."),
+      a("Check if Find My iPhone or a Google account lock is active. If it is, ask a supervisor before continuing."),
+      a("On iPhone: go to Settings > General > Transfer or Reset iPhone > Erase All Content and Settings."),
+      a("On Android: go to Settings > System > Reset > Factory Reset."),
+      a("Enter the device passcode when prompted."),
+      a("Confirm the erase when asked."),
+      n("The process will take several minutes. Wait for the device to fully restart."),
+      a("Verify there are no personal photos, apps, accounts, or messages visible on the setup screen."),
+      a("Label the device with the device ID, today's date, and your initials."),
+    ],
+    tablet: [
+      n("Make sure the device is fully charged or plugged in before starting."),
+      a("Check if Find My iPad or a Google account lock is active. If it is, ask a supervisor before continuing."),
+      a("On iPad: go to Settings > General > Transfer or Reset iPad > Erase All Content and Settings."),
+      a("On Android tablet: go to Settings > System > Reset > Factory Reset."),
+      a("Enter the device passcode when prompted."),
+      a("Confirm the erase when asked."),
+      n("The process will take several minutes. Wait for the device to fully restart."),
+      a("Verify there are no personal photos, apps, accounts, or messages visible on the setup screen."),
+      a("Label the device with the device ID, today's date, and your initials."),
+    ],
+  },
+  Destroy: [
+    a("Power off the device completely and unplug it."),
+    a("Open the device casing and remove the storage media."),
+    a("Confirm with your supervisor before proceeding. Physical destruction is irreversible."),
+    a("Transport the media to the approved physical destruction area."),
+    a("Use only the approved shredding or degaussing equipment."),
+    a("Verify the media is physically destroyed and unrecoverable."),
+    a("Collect all fragments and seal them in a labeled destruction bag."),
+    a("Label the bag with the device ID, today's date, and your initials."),
+    a("Photograph the destroyed media if your supervisor requires documentation."),
+  ],
+};
+
+function getSteps(device) {
+  const { nistMethod, storageType, deviceType, wipeMethod } = device;
+  if (nistMethod === "Destroy") return PROCESS_STEPS.Destroy;
+  if (nistMethod === "Clear") {
+    return wipeMethod === "station" ? PROCESS_STEPS.Clear.station : PROCESS_STEPS.Clear.usb;
+  }
+  if (nistMethod === "Purge") {
+    if (deviceType === "mobile") return PROCESS_STEPS.Purge.mobile;
+    if (deviceType === "tablet") return PROCESS_STEPS.Purge.tablet;
+    const branch = wipeMethod === "station" ? PROCESS_STEPS.Purge.station : PROCESS_STEPS.Purge.usb;
+    return storageType === "NVMe" ? branch.NVMe : branch.SSD;
+  }
+  return [];
+}
+
+/* ── Process confirmation modal ───────────────────────────────── */
+
+function ProcessModal({ device, onConfirm, onCancel }) {
+  const steps   = getSteps(device);
+  const actions = steps.filter(s => s.type === "action");
+  const [checked, setChecked] = useState(Array(actions.length).fill(false));
+
+  const allChecked = checked.every(Boolean);
+  const toggle = (i) => setChecked(c => c.map((v, idx) => idx === i ? !v : v));
+
+  const methodColors = {
+    Clear:   { bg: "#ede9fe", color: "#3d1870" },
+    Purge:   { bg: "#ede9fe", color: "#5b21b6" },
+    Destroy: { bg: "#fee2e2", color: "#991b1b" },
+  };
+  const mc = methodColors[device.nistMethod] ?? {};
+
+  // Render steps, tracking a separate index for action items only
+  let actionIdx = 0;
+
+  return (
+    <div className="modal-overlay">
+      <div className="modal">
+        <div className="modal-header">
+          <div>
+            <h2 className="modal-title">Sanitization checklist</h2>
+            <p className="modal-subtitle">Check off each step as you complete it</p>
+          </div>
+          <button className="modal-close" onClick={onCancel}>✕</button>
+        </div>
+
+        <div className="modal-device-info">
+          <div className="modal-device-row">
+            <span className="modal-device-label">Device ID</span>
+            <span className="cell-mono">{device.deviceId}</span>
+          </div>
+          <div className="modal-device-row">
+            <span className="modal-device-label">Type</span>
+            <span style={{ textTransform: "capitalize" }}>{device.deviceType}</span>
+          </div>
+          <div className="modal-device-row">
+            <span className="modal-device-label">Storage</span>
+            <span>{device.storageType}</span>
+          </div>
+          <div className="modal-device-row">
+            <span className="modal-device-label">NIST method</span>
+            <span className="nist-tag" style={{ background: mc.bg, color: mc.color }}>
+              {device.nistMethod}
+            </span>
+          </div>
+          <div className="modal-device-row">
+            <span className="modal-device-label">Worker</span>
+            <span>{device.assignedWorker}</span>
+          </div>
+        </div>
+
+        {device.nistMethod === "Destroy" && (
+          <div className="modal-warning">
+            Physical destruction is irreversible. Confirm with your supervisor before proceeding.
+          </div>
+        )}
+
+        <div className="modal-steps">
+          {steps.map((step, i) => {
+            if (step.type === "note") {
+              return (
+                <div key={i} className="modal-note">
+                  <span className="modal-note-icon">ℹ</span>
+                  <span className="modal-note-text">{step.text}</span>
+                </div>
+              );
+            }
+            const idx = actionIdx++;
+            const done = checked[idx];
+            return (
+              <label key={i} className={`modal-step ${done ? "modal-step--done" : ""}`}>
+                <input
+                  type="checkbox"
+                  className="modal-checkbox"
+                  checked={done}
+                  onChange={() => toggle(idx)}
+                />
+                <span className="modal-step-num">{done ? "✓" : idx + 1}</span>
+                <span className="modal-step-text">{step.text}</span>
+              </label>
+            );
+          })}
+        </div>
+
+        <div className="modal-footer">
+          <button className="btn btn-ghost" onClick={onCancel}>Cancel</button>
+          <button
+            className="btn btn-primary"
+            disabled={!allChecked}
+            onClick={onConfirm}
+          >
+            {allChecked ? "Confirm and submit" : `${checked.filter(Boolean).length} of ${actions.length} steps completed`}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StepsChain({ steps }) {
+  if (!steps || steps.length === 0) return <span className="cell-dim">None</span>;
+  const last = steps[steps.length - 1];
+  return (
+    <div className="steps-summary">
+      <span className="steps-count">{steps.length}</span>
+      <span className="steps-last" title={steps.join(" › ")}>{last}</span>
+    </div>
+  );
+}
+
+/* ── Worker Portal ────────────────────────────────────────────── */
+
+function WorkerPortal({ token }) {
+  const [devices, setDevices]   = useState([]);
+  const [form, setForm]         = useState({ deviceType: "", storageType: "", nistMethod: "", assignedWorker: "" });
+  const [message, setMessage]         = useState("");
+  const [submitting, setSubmitting]   = useState(false);
+  const [processModal, setProcessModal] = useState(null);
+  const [wipeMethod, setWipeMethod]   = useState(""); // "usb" | "station" | "factory-reset"
+
+  const handleWipeMethod = (method) => {
+    setWipeMethod(method);
+    if (method === "factory-reset") {
+      setForm(f => ({ ...f, deviceType: "", storageType: "SSD", nistMethod: "Purge" }));
+    } else {
+      setForm(f => ({ ...f, storageType: "", nistMethod: "", deviceType: "" }));
+    }
+  };
+
+  // Filters & sort
+  const [search,       setSearch]       = useState("");
+  const [filterStatus, setFilterStatus] = useState("");
+  const [filterNist,   setFilterNist]   = useState("");
+  const [sortCol,      setSortCol]      = useState("createdAt");
+  const [sortDir,      setSortDir]      = useState("desc");
+
+  const headers = { "Content-Type": "application/json", Authorization: token };
 
   const fetchDevices = async () => {
-    const res = await fetch(`${API_URL}/devices`, { headers });
-    const data = await res.json();
-    setDevices(data.devices);
+    try {
+      const res  = await fetch(`${API_URL}/devices`, { headers });
+      const data = await res.json();
+      setDevices(data.devices ?? []);
+    } catch (_) {}
   };
 
-  useEffect(() => {
-    fetchDevices();
-  }, []);
+  useEffect(() => { fetchDevices(); }, []); // eslint-disable-line
 
   const handleSubmit = async () => {
-    const res = await fetch(`${API_URL}/devices`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(form),
-    });
-    const data = await res.json();
-    setMessage(`Device created: ${data.deviceId}`);
-    fetchDevices();
+    if (!form.deviceType || !form.storageType || !form.nistMethod || !form.assignedWorker) return;
+    setSubmitting(true);
+    try {
+      const res  = await fetch(`${API_URL}/devices`, { method: "POST", headers, body: JSON.stringify(form) });
+      const data = await res.json();
+      setMessage(`Device ${data.deviceId} registered successfully.`);
+      setForm({ deviceType: "", storageType: "", nistMethod: "", assignedWorker: "" });
+      fetchDevices();
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const processDevice = async (device) => {
@@ -46,261 +478,666 @@ function WorkerPortal({ token }) {
       headers,
       body: JSON.stringify({
         nistMethod: device.nistMethod,
-        device: {
-          deviceId: device.deviceId,
-          createdAt: device.createdAt,
-          status: device.status,
-          step: device.nistMethod
-        }
+        device: { deviceId: device.deviceId, createdAt: device.createdAt, status: device.status, step: device.nistMethod },
       }),
     });
-    setMessage(`Processing started for ${device.deviceId}`);
+    setMessage(`Sanitization started for ${device.deviceId}.`);
     fetchDevices();
   };
 
+  const nistHints = {
+    Clear:   "Overwrites storage media. Suitable for HDDs.",
+    Purge:   "Cryptographic erase. Suitable for SSDs and NVMe.",
+    Destroy: "Physical destruction. Irreversible.",
+  };
+
   return (
-    <div style={{ padding: "20px" }}>
-      <h2>Intake a New Device</h2>
-      <div style={{ display: "grid", gap: "10px", marginBottom: "20px", maxWidth: "400px" }}>
-        <select onChange={e => setForm({ ...form, deviceType: e.target.value })} defaultValue="">
-          <option value="" disabled>Device type</option>
-          <option value="laptop">Laptop</option>
-          <option value="desktop">Desktop</option>
-          <option value="tablet">Tablet</option>
-          <option value="mobile">Mobile</option>
-        </select>
-        <select onChange={e => setForm({ ...form, storageType: e.target.value })} defaultValue="">
-          <option value="" disabled>Storage type</option>
-          <option value="HDD">HDD</option>
-          <option value="SSD">SSD</option>
-          <option value="NVMe">NVMe</option>
-        </select>
-        <select onChange={e => setForm({ ...form, nistMethod: e.target.value })} defaultValue="">
-          <option value="" disabled>NIST method</option>
-          <option value="Clear">Clear (HDD overwrite)</option>
-          <option value="Purge">Purge (SSD/NVMe crypto erase)</option>
-          <option value="Destroy">Destroy (physical)</option>
-        </select>
-        <input
-          placeholder="Assigned worker name"
-          onChange={e => setForm({ ...form, assignedWorker: e.target.value })}
-        />
-        <button onClick={handleSubmit}>Submit Device</button>
+    <div className="page-content">
+      <div className="page-header">
+        <h1 className="page-title">Device Intake</h1>
+        <p className="page-subtitle">Register incoming devices and initiate NIST-compliant sanitization</p>
       </div>
 
-      {message && <p style={{ color: "green" }}>{message}</p>}
+      {/* Intake form */}
+      <div className="card section-gap">
+        <div className="card-header">
+          <h2 className="card-title">
+            <span className="card-title-icon">＋</span>
+            New device registration
+          </h2>
+          <span className="card-subtitle">All fields required</span>
+        </div>
+        <div className="card-body">
+          {message && (
+            <div className="alert alert-success">
+              <span className="alert-icon">✓</span>
+              {message}
+            </div>
+          )}
 
-      <h2>My Devices</h2>
-      <table style={{ width: "100%", borderCollapse: "collapse" }}>
-        <thead>
-          <tr style={{ borderBottom: "1px solid #ccc", textAlign: "left" }}>
-            <th style={{ padding: "8px" }}>Device ID</th>
-            <th style={{ padding: "8px" }}>Type</th>
-            <th style={{ padding: "8px" }}>Storage</th>
-            <th style={{ padding: "8px" }}>NIST Method</th>
-            <th style={{ padding: "8px" }}>Status</th>
-            <th style={{ padding: "8px" }}>Worker</th>
-            <th style={{ padding: "8px" }}>Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          {devices.map(d => (
-            <tr key={d.deviceId} style={{ borderBottom: "1px solid #eee" }}>
-              <td style={{ padding: "8px" }}>{d.deviceId}</td>
-              <td style={{ padding: "8px" }}>{d.deviceType}</td>
-              <td style={{ padding: "8px" }}>{d.storageType}</td>
-              <td style={{ padding: "8px" }}>{d.nistMethod}</td>
-              <td style={{ padding: "8px" }}>{d.status}</td>
-              <td style={{ padding: "8px" }}>{d.assignedWorker}</td>
-              <td style={{ padding: "8px" }}>
-                <button
-                  disabled={d.status === "completed" || d.status === "sanitizing"}
-                  onClick={() => processDevice(d)}
-                >
-                  {d.status === "completed" ? "Done" : d.status === "sanitizing" ? "Processing..." : "Process"}
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+          {/* Step 1: Wipe method */}
+          <div className="form-group" style={{ marginBottom: 20 }}>
+            <label className="form-label">Step 1 — How will this device be wiped?</label>
+            <div className="wipe-method-cards">
+              <button
+                className={`wipe-method-card ${wipeMethod === "usb" ? "wipe-method-card--active" : ""}`}
+                onClick={() => handleWipeMethod("usb")}
+                type="button"
+              >
+                <span className="wipe-method-icon">💻</span>
+                <span className="wipe-method-title">Boot from USB</span>
+                <span className="wipe-method-desc">Plug the ShredOS USB into the laptop or desktop and boot from it. Drive stays inside the device.</span>
+              </button>
+              <button
+                className={`wipe-method-card ${wipeMethod === "station" ? "wipe-method-card--active" : ""}`}
+                onClick={() => handleWipeMethod("station")}
+                type="button"
+              >
+                <span className="wipe-method-icon">🔧</span>
+                <span className="wipe-method-title">Wiping station</span>
+                <span className="wipe-method-desc">Remove the drive from the device and connect it to the dedicated wiping station dock.</span>
+              </button>
+              <button
+                className={`wipe-method-card ${wipeMethod === "factory-reset" ? "wipe-method-card--active" : ""}`}
+                onClick={() => handleWipeMethod("factory-reset")}
+                type="button"
+              >
+                <span className="wipe-method-icon">📱</span>
+                <span className="wipe-method-title">Factory reset</span>
+                <span className="wipe-method-desc">For phones and tablets. Perform a factory reset directly on the device through its settings.</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Steps 2+ only show once wipe method is chosen */}
+          {wipeMethod && (
+            <>
+              <div className="form-group" style={{ marginBottom: 16 }}>
+                <label className="form-label">Step 2 — Device lookup</label>
+                <DeviceLookup onSelect={d => setForm(f => ({ ...f, deviceType: d.deviceType, storageType: d.storageType, nistMethod: d.nistMethod }))} />
+                <p className="nist-hint">Start typing the device model to auto-fill the fields below.</p>
+              </div>
+
+              <div className="intake-form">
+                <div className="form-group">
+                  <label className="form-label">Device type</label>
+                  <select
+                    className="form-control"
+                    value={form.deviceType}
+                    onChange={e => setForm({ ...form, deviceType: e.target.value })}
+                  >
+                    <option value="" disabled>Select type…</option>
+                    {wipeMethod === "factory-reset" ? (
+                      <>
+                        <option value="mobile">Phone</option>
+                        <option value="tablet">Tablet</option>
+                      </>
+                    ) : (
+                      <>
+                        <option value="laptop">Laptop</option>
+                        <option value="desktop">Desktop</option>
+                      </>
+                    )}
+                  </select>
+                </div>
+
+                {wipeMethod !== "factory-reset" ? (
+                  <>
+                    <div className="form-group">
+                      <label className="form-label">Storage type</label>
+                      <select
+                        className="form-control"
+                        value={form.storageType}
+                        onChange={e => setForm({ ...form, storageType: e.target.value })}
+                      >
+                        <option value="" disabled>Select storage…</option>
+                        <option value="HDD">HDD (hard disk — older devices)</option>
+                        <option value="SSD">SSD (solid state — most modern laptops)</option>
+                        <option value="NVMe">NVMe (fastest SSD — newer laptops)</option>
+                      </select>
+                      <p className="nist-hint">Not sure? Use the device lookup above or check the label on the drive.</p>
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">NIST sanitization method</label>
+                      <select
+                        className="form-control"
+                        value={form.nistMethod}
+                        onChange={e => setForm({ ...form, nistMethod: e.target.value })}
+                      >
+                        <option value="" disabled>Select method…</option>
+                        <option value="Clear">Clear (HDD overwrite)</option>
+                        <option value="Purge">Purge (SSD/NVMe crypto erase)</option>
+                        <option value="Destroy">Destroy (physical)</option>
+                      </select>
+                      {form.nistMethod && (
+                        <p className="nist-hint">{nistHints[form.nistMethod]}</p>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <div className="form-group">
+                    <label className="form-label">Sanitization method</label>
+                    <div className="form-control" style={{ background: "var(--gray-50)", color: "var(--gray-500)", display: "flex", alignItems: "center" }}>
+                      Factory reset (Purge) — auto-selected for phones and tablets
+                    </div>
+                  </div>
+                )}
+
+                <div className="form-group">
+                  <label className="form-label">Assigned worker</label>
+                  <input
+                    className="form-control"
+                    placeholder="Full name…"
+                    value={form.assignedWorker}
+                    onChange={e => setForm({ ...form, assignedWorker: e.target.value })}
+                  />
+                </div>
+
+                <div className="form-group span-2 form-actions">
+                  <button
+                    className="btn btn-primary"
+                    onClick={handleSubmit}
+                    disabled={submitting || !form.deviceType || !form.storageType || !form.nistMethod || !form.assignedWorker}
+                  >
+                    {submitting ? "Registering…" : "Register device"}
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Device list */}
+      {(() => {
+        const handleSort = (col) => {
+          if (sortCol === col) setSortDir(d => d === "asc" ? "desc" : "asc");
+          else { setSortCol(col); setSortDir("asc"); }
+        };
+        const q = search.toLowerCase();
+        const filtered = devices
+          .filter(d =>
+            (!filterStatus || d.status === filterStatus) &&
+            (!filterNist   || d.nistMethod === filterNist) &&
+            (!q            || d.deviceId?.toLowerCase().includes(q) || d.assignedWorker?.toLowerCase().includes(q))
+          )
+          .sort((a, b) => {
+            const fn  = SORT_KEYS[sortCol] ?? (() => "");
+            const cmp = fn(a) < fn(b) ? -1 : fn(a) > fn(b) ? 1 : 0;
+            return sortDir === "asc" ? cmp : -cmp;
+          });
+        const hasFilters = search || filterStatus || filterNist;
+
+        return (
+          <div className="card">
+            <div className="card-header">
+              <h2 className="card-title">My assigned devices</h2>
+              <span className="card-subtitle">
+                {filtered.length !== devices.length
+                  ? `${filtered.length} of ${devices.length} total`
+                  : `${devices.length} total`}
+              </span>
+            </div>
+
+            <div className="filter-bar">
+              <input
+                className="form-control filter-search"
+                placeholder="Search device ID or worker…"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+              />
+              <select className="form-control filter-select" value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
+                <option value="">All statuses</option>
+                <option value="intake">Intake</option>
+                <option value="sanitizing">Sanitizing</option>
+                <option value="pending_destroy">Pending destroy</option>
+                <option value="completed">Completed</option>
+              </select>
+              <select className="form-control filter-select" value={filterNist} onChange={e => setFilterNist(e.target.value)}>
+                <option value="">All NIST methods</option>
+                <option value="Clear">Clear</option>
+                <option value="Purge">Purge</option>
+                <option value="Destroy">Destroy</option>
+              </select>
+              {hasFilters && (
+                <button className="btn btn-ghost btn-sm" onClick={() => { setSearch(""); setFilterStatus(""); setFilterNist(""); }}>Clear</button>
+              )}
+            </div>
+
+            {devices.length === 0 ? (
+              <div className="empty-state">
+                <div className="empty-state-icon">📦</div>
+                <div className="empty-state-text">No devices yet</div>
+                <div className="empty-state-sub">Register a device above to get started</div>
+              </div>
+            ) : filtered.length === 0 ? (
+              <div className="empty-state">
+                <div className="empty-state-icon">🔍</div>
+                <div className="empty-state-text">No matching devices</div>
+                <div className="empty-state-sub">Try adjusting your filters</div>
+              </div>
+            ) : (
+              <div className="table-wrap table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      {[
+                        { key: "deviceId",      label: "Device ID" },
+                        { key: "deviceType",    label: "Type" },
+                        { key: "storageType",   label: "Storage" },
+                        { key: "nistMethod",    label: "NIST method" },
+                        { key: "status",        label: "Status" },
+                        { key: "assignedWorker", label: "Worker" },
+                      ].map(({ key, label }) => (
+                        <th key={key} className="th-sortable" onClick={() => handleSort(key)}>
+                          {label} <SortIcon col={key} sortCol={sortCol} sortDir={sortDir} />
+                        </th>
+                      ))}
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filtered.map(d => (
+                      <tr key={d.deviceId}>
+                        <td><span className="cell-mono">{d.deviceId}</span></td>
+                        <td style={{ textTransform: "capitalize" }}>{d.deviceType}</td>
+                        <td>{d.storageType}</td>
+                        <td><NistTag method={d.nistMethod} /></td>
+                        <td><StatusBadge status={d.status} /></td>
+                        <td>{d.assignedWorker}</td>
+                        <td>
+                          <button
+                            className="btn btn-outline btn-sm"
+                            disabled={d.status === "completed" || d.status === "sanitizing"}
+                            onClick={() => setProcessModal({ ...d, wipeMethod })}
+                          >
+                            {d.status === "completed"
+                              ? "✓ Done"
+                              : d.status === "sanitizing"
+                              ? "Processing…"
+                              : "Start process"}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {processModal && (
+        <ProcessModal
+          device={processModal}
+          onCancel={() => setProcessModal(null)}
+          onConfirm={() => {
+            processDevice(processModal);
+            setProcessModal(null);
+          }}
+        />
+      )}
     </div>
   );
 }
 
+/* ── Supervisor Dashboard ─────────────────────────────────────── */
+
+const SORT_KEYS = {
+  deviceId:     d => d.deviceId ?? "",
+  deviceType:   d => d.deviceType ?? "",
+  storageType:  d => d.storageType ?? "",
+  nistMethod:   d => d.nistMethod ?? "",
+  assignedWorker: d => d.assignedWorker ?? "",
+  createdAt:    d => d.createdAt ?? "",
+  status:       d => d.status ?? "",
+};
+
+function SortIcon({ col, sortCol, sortDir }) {
+  if (sortCol !== col) return <span className="sort-icon sort-icon--idle">⇅</span>;
+  return <span className="sort-icon sort-icon--active">{sortDir === "asc" ? "↑" : "↓"}</span>;
+}
+
 function SupervisorDashboard({ token }) {
   const [devices, setDevices] = useState([]);
-  const [stats, setStats] = useState({
-    total: 0,
-    completed: 0,
-    intake: 0,
-    pending_destroy: 0,
-    sanitizing: 0
-  });
+  const [stats, setStats]     = useState({ total: 0, completed: 0, intake: 0, pending_destroy: 0, sanitizing: 0 });
 
-  const headers = {
-    "Content-Type": "application/json",
-    "Authorization": token
-  };
+  // Filters
+  const [search,     setSearch]     = useState("");
+  const [filterStatus, setFilterStatus] = useState("");
+  const [filterNist,   setFilterNist]   = useState("");
+  const [filterType,   setFilterType]   = useState("");
+
+  // Sort
+  const [sortCol, setSortCol] = useState("createdAt");
+  const [sortDir, setSortDir] = useState("desc");
+
+  const headers = { "Content-Type": "application/json", Authorization: token };
 
   const fetchDevices = async () => {
-    const res = await fetch(`${API_URL}/devices`, { headers });
-    const data = await res.json();
-    const all = data.devices;
-    setDevices(all);
-    setStats({
-      total: all.length,
-      completed: all.filter(d => d.status === "completed").length,
-      intake: all.filter(d => d.status === "intake").length,
-      pending_destroy: all.filter(d => d.status === "pending_destroy").length,
-      sanitizing: all.filter(d => d.status === "sanitizing").length,
-    });
+    try {
+      const res  = await fetch(`${API_URL}/devices`, { headers });
+      const data = await res.json();
+      const all  = data.devices ?? [];
+      setDevices(all);
+      setStats({
+        total:           all.length,
+        completed:       all.filter(d => d.status === "completed").length,
+        intake:          all.filter(d => d.status === "intake").length,
+        pending_destroy: all.filter(d => d.status === "pending_destroy").length,
+        sanitizing:      all.filter(d => d.status === "sanitizing").length,
+      });
+    } catch (_) {}
   };
 
-  useEffect(() => {
-    fetchDevices();
-  }, []);
+  useEffect(() => { fetchDevices(); }, []); // eslint-disable-line
 
   const generateCert = async (device) => {
-    const res = await fetch(`${API_URL}/devices/cert`, {
+    const res  = await fetch(`${API_URL}/devices/cert`, {
       method: "POST",
       headers,
-      body: JSON.stringify({
-        deviceId: device.deviceId,
-        createdAt: device.createdAt
-      }),
+      body: JSON.stringify({ deviceId: device.deviceId, createdAt: device.createdAt }),
     });
     const data = await res.json();
     window.open(data.certUrl, "_blank");
     fetchDevices();
   };
 
-  const statusColor = (status) => {
-    switch(status) {
-      case "completed": return "#22c55e";
-      case "intake": return "#3b82f6";
-      case "pending_destroy": return "#ef4444";
-      case "sanitizing": return "#f59e0b";
-      default: return "#6b7280";
+  const handleSort = (col) => {
+    if (sortCol === col) {
+      setSortDir(d => d === "asc" ? "desc" : "asc");
+    } else {
+      setSortCol(col);
+      setSortDir("asc");
     }
   };
 
-  return (
-    <div style={{ padding: "20px" }}>
-      <h2>Compliance Overview</h2>
+  const q = search.toLowerCase();
+  const filtered = devices
+    .filter(d =>
+      (!filterStatus || d.status === filterStatus) &&
+      (!filterNist   || d.nistMethod === filterNist) &&
+      (!filterType   || d.deviceType === filterType) &&
+      (!q            || d.deviceId?.toLowerCase().includes(q) || d.assignedWorker?.toLowerCase().includes(q))
+    )
+    .sort((a, b) => {
+      const fn  = SORT_KEYS[sortCol] ?? (() => "");
+      const av  = fn(a);
+      const bv  = fn(b);
+      const cmp = av < bv ? -1 : av > bv ? 1 : 0;
+      return sortDir === "asc" ? cmp : -cmp;
+    });
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "12px", marginBottom: "30px" }}>
-        <div style={{ background: "#f3f4f6", borderRadius: "8px", padding: "16px", textAlign: "center" }}>
-          <div style={{ fontSize: "13px", color: "#6b7280" }}>Total devices</div>
-          <div style={{ fontSize: "28px", fontWeight: "500" }}>{stats.total}</div>
+  const hasFilters = search || filterStatus || filterNist || filterType;
+  const clearFilters = () => { setSearch(""); setFilterStatus(""); setFilterNist(""); setFilterType(""); };
+
+  const completeRate = stats.total > 0 ? Math.round((stats.completed / stats.total) * 100) : 0;
+
+  return (
+    <div className="page-content">
+      <div className="page-header">
+        <h1 className="page-title">Compliance Overview</h1>
+        <p className="page-subtitle">NIST SP 800-88 device sanitization status across all workers</p>
+      </div>
+
+      {/* Stats */}
+      <div className="stats-grid">
+        <div className="stat-card blue">
+          <div className="stat-header">
+            <span className="stat-label">Total devices</span>
+            <span className="stat-dot" />
+          </div>
+          <div className="stat-value">{stats.total}</div>
+          <div className="stat-meta">All registered devices</div>
         </div>
-        <div style={{ background: "#f0fdf4", borderRadius: "8px", padding: "16px", textAlign: "center" }}>
-          <div style={{ fontSize: "13px", color: "#16a34a" }}>Completed</div>
-          <div style={{ fontSize: "28px", fontWeight: "500", color: "#16a34a" }}>{stats.completed}</div>
+        <div className="stat-card green">
+          <div className="stat-header">
+            <span className="stat-label">Completed</span>
+            <span className="stat-dot" />
+          </div>
+          <div className="stat-value">{stats.completed}</div>
+          <div className="stat-meta">{completeRate}% completion rate</div>
         </div>
-        <div style={{ background: "#fef2f2", borderRadius: "8px", padding: "16px", textAlign: "center" }}>
-          <div style={{ fontSize: "13px", color: "#dc2626" }}>Pending destroy</div>
-          <div style={{ fontSize: "28px", fontWeight: "500", color: "#dc2626" }}>{stats.pending_destroy}</div>
+        <div className="stat-card red">
+          <div className="stat-header">
+            <span className="stat-label">Pending destroy</span>
+            <span className="stat-dot" />
+          </div>
+          <div className="stat-value">{stats.pending_destroy}</div>
+          <div className="stat-meta">Awaiting physical disposal</div>
         </div>
-        <div style={{ background: "#fffbeb", borderRadius: "8px", padding: "16px", textAlign: "center" }}>
-          <div style={{ fontSize: "13px", color: "#d97706" }}>In progress</div>
-          <div style={{ fontSize: "28px", fontWeight: "500", color: "#d97706" }}>{stats.sanitizing}</div>
+        <div className="stat-card amber">
+          <div className="stat-header">
+            <span className="stat-label">In progress</span>
+            <span className="stat-dot" />
+          </div>
+          <div className="stat-value">{stats.sanitizing}</div>
+          <div className="stat-meta">Currently sanitizing</div>
         </div>
       </div>
 
-      <h2>All Devices</h2>
-      <table style={{ width: "100%", borderCollapse: "collapse" }}>
-        <thead>
-          <tr style={{ borderBottom: "1px solid #ccc", textAlign: "left" }}>
-            <th style={{ padding: "8px" }}>Device ID</th>
-            <th style={{ padding: "8px" }}>Type</th>
-            <th style={{ padding: "8px" }}>Storage</th>
-            <th style={{ padding: "8px" }}>NIST Method</th>
-            <th style={{ padding: "8px" }}>Worker</th>
-            <th style={{ padding: "8px" }}>Created</th>
-            <th style={{ padding: "8px" }}>Status</th>
-            <th style={{ padding: "8px" }}>Steps</th>
-            <th style={{ padding: "8px" }}>Cert</th>
-          </tr>
-        </thead>
-        <tbody>
-          {devices.map(d => (
-            <tr key={d.deviceId} style={{ borderBottom: "1px solid #eee" }}>
-              <td style={{ padding: "8px" }}>{d.deviceId}</td>
-              <td style={{ padding: "8px" }}>{d.deviceType}</td>
-              <td style={{ padding: "8px" }}>{d.storageType}</td>
-              <td style={{ padding: "8px" }}>{d.nistMethod}</td>
-              <td style={{ padding: "8px" }}>{d.assignedWorker}</td>
-              <td style={{ padding: "8px" }}>{new Date(d.createdAt).toLocaleDateString()}</td>
-              <td style={{ padding: "8px" }}>
-                <span style={{
-                  background: statusColor(d.status) + "20",
-                  color: statusColor(d.status),
-                  padding: "2px 8px",
-                  borderRadius: "12px",
-                  fontSize: "12px",
-                  fontWeight: "500"
-                }}>
-                  {d.status}
-                </span>
-              </td>
-              <td style={{ padding: "8px", fontSize: "12px", color: "#6b7280" }}>
-                {d.steps && d.steps.length > 0 ? d.steps.join(" → ") : "No steps yet"}
-              </td>
-              <td style={{ padding: "8px" }}>
-                {d.status === "completed" ? (
-                  d.certUrl ? (
-                    <a href={d.certUrl} target="_blank" rel="noreferrer" style={{ color: "#3b82f6" }}>View cert</a>
-                  ) : (
-                    <button onClick={() => generateCert(d)}>Generate cert</button>
-                  )
-                ) : (
-                  <span style={{ color: "#9ca3af", fontSize: "12px" }}>Not ready</span>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {/* Device table */}
+      <div className="card">
+        <div className="card-header">
+          <h2 className="card-title">All devices</h2>
+          <span className="card-subtitle">
+            {filtered.length !== devices.length
+              ? `${filtered.length} of ${devices.length} records`
+              : `${devices.length} records`}
+          </span>
+        </div>
+
+        {/* Filter bar */}
+        <div className="filter-bar">
+          <input
+            className="form-control filter-search"
+            placeholder="Search device ID or worker…"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
+          <select className="form-control filter-select" value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
+            <option value="">All statuses</option>
+            <option value="intake">Intake</option>
+            <option value="sanitizing">Sanitizing</option>
+            <option value="pending_destroy">Pending destroy</option>
+            <option value="completed">Completed</option>
+          </select>
+          <select className="form-control filter-select" value={filterNist} onChange={e => setFilterNist(e.target.value)}>
+            <option value="">All NIST methods</option>
+            <option value="Clear">Clear</option>
+            <option value="Purge">Purge</option>
+            <option value="Destroy">Destroy</option>
+          </select>
+          <select className="form-control filter-select" value={filterType} onChange={e => setFilterType(e.target.value)}>
+            <option value="">All device types</option>
+            <option value="laptop">Laptop</option>
+            <option value="desktop">Desktop</option>
+            <option value="tablet">Tablet</option>
+            <option value="mobile">Mobile</option>
+          </select>
+          {hasFilters && (
+            <button className="btn btn-ghost btn-sm" onClick={clearFilters}>Clear</button>
+          )}
+        </div>
+
+        {devices.length === 0 ? (
+          <div className="empty-state">
+            <div className="empty-state-icon">🗂</div>
+            <div className="empty-state-text">No devices registered</div>
+            <div className="empty-state-sub">Workers can register devices from the Worker Portal</div>
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="empty-state">
+            <div className="empty-state-icon">🔍</div>
+            <div className="empty-state-text">No matching devices</div>
+            <div className="empty-state-sub">Try adjusting your filters</div>
+          </div>
+        ) : (
+          <div className="table-wrap table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  {[
+                    { key: "deviceId",       label: "Device ID" },
+                    { key: "deviceType",     label: "Type" },
+                    { key: "storageType",    label: "Storage" },
+                    { key: "nistMethod",     label: "NIST method" },
+                    { key: "assignedWorker", label: "Worker" },
+                    { key: "createdAt",      label: "Registered" },
+                    { key: "status",         label: "Status" },
+                  ].map(({ key, label }) => (
+                    <th key={key} className="th-sortable" onClick={() => handleSort(key)}>
+                      {label} <SortIcon col={key} sortCol={sortCol} sortDir={sortDir} />
+                    </th>
+                  ))}
+                  <th>Steps</th>
+                  <th>Wipe source</th>
+                  <th>Certificate</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map(d => (
+                  <tr key={d.deviceId}>
+                    <td><span className="cell-mono">{d.deviceId}</span></td>
+                    <td style={{ textTransform: "capitalize" }}>{d.deviceType}</td>
+                    <td>{d.storageType}</td>
+                    <td><NistTag method={d.nistMethod} /></td>
+                    <td>{d.assignedWorker}</td>
+                    <td className="cell-dim">{new Date(d.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</td>
+                    <td><StatusBadge status={d.status} /></td>
+                    <td><StepsChain steps={d.steps} /></td>
+                    <td>
+                      {d.autoReported && (
+                        <span className="badge-auto-reported" title={`Auto-reported by nwipe at ${d.wipeTimestamp ?? "unknown time"}`}>
+                          Auto-reported
+                        </span>
+                      )}
+                    </td>
+                    <td>
+                      {d.status === "completed" ? (
+                        d.certUrl ? (
+                          <a href={d.certUrl} target="_blank" rel="noreferrer" className="cert-link">
+                            View cert ↗
+                          </a>
+                        ) : (
+                          <button className="btn btn-primary btn-sm" onClick={() => generateCert(d)}>
+                            Generate cert
+                          </button>
+                        )
+                      ) : (
+                        <span className="not-ready">Not ready</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
+/* ── App shell ────────────────────────────────────────────────── */
+
+function AppShell({ auth }) {
+  const token = auth.user?.id_token;
+
+  return (
+    <BrowserRouter>
+      <div className="app-shell">
+        {/* Mission context strip */}
+        <div className="mission-strip">
+          <strong>CityServe</strong> · Secure IT asset disposition for nonprofit organizations ·{" "}
+          Powered by <strong>AWS</strong>
+        </div>
+
+        {/* Top nav */}
+        <nav className="topnav">
+          <div className="topnav-inner">
+            <div className="brand">
+              <img src={logo} alt="CityServe" className="brand-mark" />
+              <div className="brand-text">
+                <span className="brand-name">CityServe Portal</span>
+                <span className="brand-sub">Device management</span>
+              </div>
+            </div>
+
+            <div className="nav-links">
+              <NavLink
+                to="/"
+                end
+                className={({ isActive }) => "nav-link" + (isActive ? " active" : "")}
+              >
+                Worker Portal
+              </NavLink>
+              <NavLink
+                to="/supervisor"
+                className={({ isActive }) => "nav-link" + (isActive ? " active" : "")}
+              >
+                Supervisor Dashboard
+              </NavLink>
+              <div className="nav-divider" />
+              <button className="btn-signout" onClick={() => auth.removeUser()}>
+                Sign out
+              </button>
+            </div>
+          </div>
+        </nav>
+
+        <Routes>
+          <Route path="/"           element={<WorkerPortal token={token} />} />
+          <Route path="/supervisor" element={<SupervisorDashboard token={token} />} />
+        </Routes>
+      </div>
+    </BrowserRouter>
+  );
+}
+
+/* ── Root ─────────────────────────────────────────────────────── */
+
 function App() {
   const auth = useAuth();
 
-  if (auth.isLoading) return <div>Loading...</div>;
-  if (auth.error) return <div>Error: {auth.error.message}</div>;
-
-  if (auth.isAuthenticated) {
-    const token = auth.user?.id_token;
-
+  if (auth.isLoading) {
     return (
-      <BrowserRouter>
-        <div style={{ fontFamily: "sans-serif", maxWidth: "1100px", margin: "0 auto", padding: "20px" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #e5e7eb", paddingBottom: "12px", marginBottom: "20px" }}>
-            <h1 style={{ margin: 0 }}>CityServe Device Portal</h1>
-            <div style={{ display: "flex", gap: "16px", alignItems: "center" }}>
-              <Link to="/" style={{ textDecoration: "none", color: "#3b82f6" }}>Worker Portal</Link>
-              <Link to="/supervisor" style={{ textDecoration: "none", color: "#3b82f6" }}>Supervisor Dashboard</Link>
-              <button onClick={() => auth.removeUser()}>Sign out</button>
-            </div>
-          </div>
-
-          <Routes>
-            <Route path="/" element={<WorkerPortal token={token} />} />
-            <Route path="/supervisor" element={<SupervisorDashboard token={token} />} />
-          </Routes>
-        </div>
-      </BrowserRouter>
+      <div className="loading-screen">
+        <div className="spinner" />
+        Loading…
+      </div>
     );
   }
 
+  if (auth.error) {
+    return (
+      <div className="loading-screen">
+        <p style={{ color: "#dc2626" }}>Authentication error: {auth.error.message}</p>
+      </div>
+    );
+  }
+
+  if (auth.isAuthenticated) {
+    return <AppShell auth={auth} />;
+  }
+
   return (
-    <div style={{ fontFamily: "sans-serif", maxWidth: "400px", margin: "100px auto", textAlign: "center" }}>
-      <h1>CityServe Device Portal</h1>
-      <p>Sign in to access the device management system.</p>
-      <button onClick={() => auth.signinRedirect()}>Sign in</button>
+    <div className="signin-page">
+      <div className="signin-card">
+        <img src={logo} alt="CityServe" className="signin-logo" />
+        <p className="signin-eyebrow">Nonprofit IT compliance</p>
+        <h1 className="signin-title">CityServe Device Portal</h1>
+        <p className="signin-desc">
+          Secure, <strong>NIST SP 800-88</strong> compliant data sanitization tracking
+          for nonprofit IT asset disposition, powered by AWS.
+        </p>
+        <button className="btn-signin" onClick={() => auth.signinRedirect()}>
+          Sign in with your organization
+        </button>
+        <p className="signin-tagline">End-to-end compliance · Audit certificates · Role-based access</p>
+      </div>
     </div>
   );
 }
