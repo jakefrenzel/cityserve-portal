@@ -422,13 +422,19 @@ function StepsChain({ steps }) {
 
 /* ── Worker Portal ────────────────────────────────────────────── */
 
+const EMPTY_ROW = { makeModel: "", serialNumber: "", deviceType: "", storageType: "", nistMethod: "", assignedWorker: "", notes: "" };
+
 function WorkerPortal({ token }) {
   const [devices, setDevices]   = useState([]);
-  const [form, setForm]         = useState({ deviceType: "", storageType: "", nistMethod: "", assignedWorker: "", serialNumber: "", makeModel: "" });
+  const [form, setForm]         = useState({ deviceType: "", storageType: "", nistMethod: "", assignedWorker: "", serialNumber: "", makeModel: "", notes: "" });
   const [message, setMessage]         = useState("");
   const [submitting, setSubmitting]   = useState(false);
   const [processModal, setProcessModal] = useState(null);
   const [wipeMethod, setWipeMethod]   = useState(""); // "usb" | "station" | "factory-reset"
+  const [intakeMode, setIntakeMode]   = useState("single"); // "single" | "batch"
+  const [batchRows, setBatchRows]     = useState([{ ...EMPTY_ROW }]);
+  const [batchSubmitting, setBatchSubmitting] = useState(false);
+  const [batchMessage, setBatchMessage] = useState("");
 
   const handleWipeMethod = (method) => {
     setWipeMethod(method);
@@ -480,11 +486,38 @@ function WorkerPortal({ token }) {
       const res  = await fetch(`${API_URL}/devices`, { method: "POST", headers, body: JSON.stringify({ ...form, wipeMethod }) });
       const data = await res.json();
       setMessage(`Device ${data.deviceId} registered successfully.`);
-      setForm({ deviceType: "", storageType: "", nistMethod: "", assignedWorker: "", serialNumber: "", makeModel: "" });
+      setTimeout(() => setMessage(""), 4000);
+      setForm({ deviceType: "", storageType: "", nistMethod: "", assignedWorker: "", serialNumber: "", makeModel: "", notes: "" });
       setWipeMethod("");
       fetchDevices();
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const updateBatchRow = (i, field, value) =>
+    setBatchRows(rows => rows.map((r, idx) => idx === i ? { ...r, [field]: value } : r));
+
+  const addBatchRow = () => setBatchRows(rows => [...rows, { ...EMPTY_ROW }]);
+
+  const removeBatchRow = (i) => setBatchRows(rows => rows.filter((_, idx) => idx !== i));
+
+  const handleBatchSubmit = async () => {
+    const valid = batchRows.filter(r => r.deviceType && r.storageType && r.nistMethod && r.assignedWorker && r.serialNumber);
+    if (valid.length === 0) return;
+    setBatchSubmitting(true);
+    try {
+      const results = await Promise.all(
+        valid.map(r =>
+          fetch(`${API_URL}/devices`, { method: "POST", headers, body: JSON.stringify({ ...r, wipeMethod }) }).then(res => res.json())
+        )
+      );
+      setBatchMessage(`${results.length} device${results.length !== 1 ? "s" : ""} registered successfully.`);
+      setTimeout(() => setBatchMessage(""), 4000);
+      setBatchRows([{ ...EMPTY_ROW }]);
+      fetchDevices();
+    } finally {
+      setBatchSubmitting(false);
     }
   };
 
@@ -521,16 +554,107 @@ function WorkerPortal({ token }) {
             <span className="card-title-icon">＋</span>
             New device registration
           </h2>
-          <span className="card-subtitle">All fields required</span>
+          <div className="intake-mode-toggle">
+            <button
+              className={`intake-mode-btn ${intakeMode === "single" ? "intake-mode-btn--active" : ""}`}
+              onClick={() => setIntakeMode("single")}
+              type="button"
+            >Single device</button>
+            <button
+              className={`intake-mode-btn ${intakeMode === "batch" ? "intake-mode-btn--active" : ""}`}
+              onClick={() => setIntakeMode("batch")}
+              type="button"
+            >Batch import</button>
+          </div>
         </div>
         <div className="card-body">
-          {message && (
+          {intakeMode === "single" && message && (
             <div className="alert alert-success">
               <span className="alert-icon">✓</span>
               {message}
             </div>
           )}
+          {intakeMode === "batch" && batchMessage && (
+            <div className="alert alert-success">
+              <span className="alert-icon">✓</span>
+              {batchMessage}
+            </div>
+          )}
 
+          {intakeMode === "batch" && (
+            <div className="batch-intake">
+              <p className="nist-hint" style={{ marginBottom: 12 }}>
+                Enter one row per device. All rows with a device type, storage, NIST method, worker, and serial number will be submitted together.
+              </p>
+              <div className="batch-table-wrap">
+                <table className="batch-table">
+                  <thead>
+                    <tr>
+                      <th>Make / Model</th>
+                      <th>Serial no. *</th>
+                      <th>Device type *</th>
+                      <th>Storage *</th>
+                      <th>NIST method *</th>
+                      <th>Assigned worker *</th>
+                      <th>Notes</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {batchRows.map((row, i) => (
+                      <tr key={i}>
+                        <td><input className="form-control form-control-sm" placeholder="e.g. Dell Latitude 5510" value={row.makeModel} onChange={e => updateBatchRow(i, "makeModel", e.target.value)} /></td>
+                        <td><input className="form-control form-control-sm" placeholder="Serial no." value={row.serialNumber} onChange={e => updateBatchRow(i, "serialNumber", e.target.value)} /></td>
+                        <td>
+                          <select className="form-control form-control-sm" value={row.deviceType} onChange={e => updateBatchRow(i, "deviceType", e.target.value)}>
+                            <option value="">Type…</option>
+                            <option value="laptop">Laptop</option>
+                            <option value="desktop">Desktop</option>
+                            <option value="tablet">Tablet</option>
+                            <option value="mobile">Mobile</option>
+                          </select>
+                        </td>
+                        <td>
+                          <select className="form-control form-control-sm" value={row.storageType} onChange={e => updateBatchRow(i, "storageType", e.target.value)}>
+                            <option value="">Storage…</option>
+                            <option value="HDD">HDD</option>
+                            <option value="SSD">SSD</option>
+                            <option value="NVMe">NVMe</option>
+                          </select>
+                        </td>
+                        <td>
+                          <select className="form-control form-control-sm" value={row.nistMethod} onChange={e => updateBatchRow(i, "nistMethod", e.target.value)}>
+                            <option value="">Method…</option>
+                            <option value="Clear">Clear</option>
+                            <option value="Purge">Purge</option>
+                            <option value="Destroy">Destroy</option>
+                          </select>
+                        </td>
+                        <td><input className="form-control form-control-sm" placeholder="Worker name" value={row.assignedWorker} onChange={e => updateBatchRow(i, "assignedWorker", e.target.value)} /></td>
+                        <td><input className="form-control form-control-sm" placeholder="Optional notes" value={row.notes} onChange={e => updateBatchRow(i, "notes", e.target.value)} /></td>
+                        <td>
+                          <button className="btn btn-ghost btn-sm" onClick={() => removeBatchRow(i)} disabled={batchRows.length === 1} title="Remove row">✕</button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="batch-actions">
+                <button className="btn btn-ghost btn-sm" onClick={addBatchRow} type="button">+ Add row</button>
+                <button
+                  className="btn btn-primary"
+                  onClick={handleBatchSubmit}
+                  disabled={batchSubmitting || batchRows.every(r => !r.serialNumber || !r.deviceType || !r.storageType || !r.nistMethod || !r.assignedWorker)}
+                >
+                  {batchSubmitting ? "Registering…" : `Register ${batchRows.filter(r => r.serialNumber && r.deviceType && r.storageType && r.nistMethod && r.assignedWorker).length || ""} device${batchRows.filter(r => r.serialNumber && r.deviceType && r.storageType && r.nistMethod && r.assignedWorker).length !== 1 ? "s" : ""}`}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {intakeMode === "single" && (
+          <>
           {/* Step 1: Wipe method */}
           <div className="form-group" style={{ marginBottom: 20 }}>
             <label className="form-label">Step 1 — How will this device be wiped?</label>
@@ -670,6 +794,16 @@ function WorkerPortal({ token }) {
                   />
                 </div>
 
+                <div className="form-group span-2">
+                  <label className="form-label">Notes <span className="field-auto">Optional</span></label>
+                  <input
+                    className="form-control"
+                    placeholder="e.g. drive missing, device locked, screen cracked…"
+                    value={form.notes}
+                    onChange={e => setForm({ ...form, notes: e.target.value })}
+                  />
+                </div>
+
                 <div className="form-group span-2 form-actions">
                   <button
                     className="btn btn-primary"
@@ -681,6 +815,8 @@ function WorkerPortal({ token }) {
                 </div>
               </div>
             </>
+          )}
+          </>
           )}
         </div>
       </div>
@@ -786,6 +922,7 @@ function WorkerPortal({ token }) {
                           {label} <SortIcon col={key} sortCol={sortCol} sortDir={sortDir} />
                         </th>
                       ))}
+                      <th>Notes</th>
                       <th>Action</th>
                     </tr>
                   </thead>
@@ -800,6 +937,7 @@ function WorkerPortal({ token }) {
                         <td><NistTag method={d.nistMethod} /></td>
                         <td><StatusBadge status={d.status} /></td>
                         <td>{d.assignedWorker}</td>
+                        <td>{d.notes ? <span className="cell-note" title={d.notes}>{d.notes}</span> : <span className="cell-dim">—</span>}</td>
                         <td>
                           <button
                             className="btn btn-outline btn-sm"
@@ -905,6 +1043,30 @@ function SupervisorDashboard({ token }) {
     return () => clearInterval(interval);
   }, []); // eslint-disable-line
 
+  const confirmDestroy = async (device) => {
+    await fetch(`${API_URL}/devices/confirm-destroy`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ deviceId: device.deviceId, createdAt: device.createdAt }),
+    });
+    fetchDevices();
+  };
+
+  const exportCSV = () => {
+    const cols = ["deviceId", "makeModel", "serialNumber", "deviceType", "storageType", "nistMethod", "assignedWorker", "status", "createdAt", "wipeTimestamp", "autoReported", "certUrl"];
+    const header = cols.join(",");
+    const escape = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = filtered.map(d => cols.map(c => escape(d[c])).join(","));
+    const csv = [header, ...rows].join("\n");
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `cityserve-devices-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const generateCert = async (device) => {
     const win = window.open("", "_blank");
     const res  = await fetch(`${API_URL}/devices/cert`, {
@@ -1009,6 +1171,7 @@ function SupervisorDashboard({ token }) {
                 : `${devices.length} records`}
             </span>
             <button className={`btn-refresh ${refreshing ? "btn-refresh--spinning" : ""}`} onClick={refresh} title="Refresh">↻</button>
+            <button className="btn btn-ghost btn-sm" onClick={exportCSV} disabled={filtered.length === 0} title="Export to CSV">Export CSV</button>
           </div>
         </div>
 
@@ -1076,9 +1239,10 @@ function SupervisorDashboard({ token }) {
                       {label} <SortIcon col={key} sortCol={sortCol} sortDir={sortDir} />
                     </th>
                   ))}
+                  <th>Notes</th>
                   <th>Steps</th>
                   <th>Wipe source</th>
-                  <th>Certificate</th>
+                  <th>Certificate / Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -1092,6 +1256,7 @@ function SupervisorDashboard({ token }) {
                     <td>{d.assignedWorker}</td>
                     <td className="cell-dim">{new Date(d.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</td>
                     <td><StatusBadge status={d.status} /></td>
+                    <td>{d.notes ? <span className="cell-note" title={d.notes}>{d.notes}</span> : <span className="cell-dim">—</span>}</td>
                     <td><StepsChain steps={d.steps} /></td>
                     <td>
                       {d.autoReported && (
@@ -1111,6 +1276,10 @@ function SupervisorDashboard({ token }) {
                             Generate cert
                           </button>
                         )
+                      ) : d.status === "pending_destroy" ? (
+                        <button className="btn btn-danger btn-sm" onClick={() => confirmDestroy(d)}>
+                          Confirm destroyed
+                        </button>
                       ) : (
                         <span className="not-ready">Not ready</span>
                       )}
