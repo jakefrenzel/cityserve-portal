@@ -506,6 +506,9 @@ body {
   -webkit-appearance: none;
 }
 
+.form-control-sm { height: 30px; padding: 4px 8px; font-size: 12.5px; }
+select.form-control-sm { padding-right: 28px; background-size: 14px; }
+
 .form-control:hover  { border-color: var(--gray-400); }
 .form-control:focus  {
   border-color: var(--primary);
@@ -1204,3 +1207,103 @@ a.cert-link:hover { opacity: 0.75; }
 
 /* ── Divider ─────────────────────────────── */
 .section-gap { margin-bottom: 20px; }
+
+/* ── Intake mode toggle ──────────────────── */
+.intake-mode-toggle {
+  display: flex;
+  background: var(--gray-100);
+  border-radius: var(--r);
+  padding: 3px;
+  gap: 2px;
+}
+
+.intake-mode-btn {
+  padding: 5px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  font-family: inherit;
+  border: none;
+  border-radius: calc(var(--r) - 2px);
+  background: transparent;
+  color: var(--gray-500);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.intake-mode-btn:hover { color: var(--gray-800); }
+
+.intake-mode-btn--active {
+  background: #fff;
+  color: var(--primary);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
+}
+
+/* ── Batch intake ────────────────────────── */
+.batch-intake { padding-top: 4px; }
+
+.batch-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--r);
+  margin-bottom: 10px;
+}
+
+.batch-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.batch-table th {
+  background: var(--gray-50);
+  padding: 8px 10px;
+  text-align: left;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--gray-500);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  border-bottom: 1px solid var(--gray-200);
+  white-space: nowrap;
+}
+
+.batch-table td {
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--gray-100);
+  vertical-align: middle;
+}
+
+.batch-table tr:last-child td { border-bottom: none; }
+
+.batch-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+
+/* ── Danger button ───────────────────────── */
+.btn-danger {
+  background: #dc2626;
+  color: #fff;
+  border-color: #dc2626;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #b91c1c;
+  border-color: #b91c1c;
+}
+
+/* ── Notes cell ──────────────────────────── */
+.cell-note {
+  display: block;
+  max-width: 180px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12.5px;
+  color: var(--gray-600);
+  cursor: default;
+}
