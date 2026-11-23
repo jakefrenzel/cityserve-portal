@@ -1,70 +1,63 @@
-# Getting Started with Create React App
+# CityServe Device Portal
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+A web portal for tracking **NIST SP 800-88** data sanitization of donated and retired devices, built on AWS for nonprofit IT asset disposition.
 
-## Available Scripts
+Workers log incoming devices and follow a step-by-step wipe checklist. Supervisors monitor compliance across the whole team and issue PDF certificates of sanitization for audits.
 
-In the project directory, you can run:
+## Features
 
-### `npm start`
+- **Device intake.** Register devices one at a time or in batches. A built-in lookup of common phones, tablets and laptops fills in the device type, storage type and recommended NIST method (Clear, Purge or Destroy).
+- **Guided sanitization.** Each device gets a checklist that matches its wipe method (USB boot, wiping station or factory reset).
+- **Automatic wipe reporting.** A shell hook for [ShredOS](https://github.com/PartialVolume/shredos.x86_64)/nwipe posts wipe results straight to the API, so no one has to enter them by hand.
+- **Supervisor dashboard.** Sort, filter and export every device record to CSV, and confirm physical destruction.
+- **Compliance certificates.** Generates a branded PDF certificate for each sanitized device and stores it in S3.
+- **Role-based access.** Sign-in uses Amazon Cognito. Members of the `supervisors` group also get the dashboard.
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+## Tech stack
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+| Layer    | Technology                                      |
+| -------- | ----------------------------------------------- |
+| Frontend | React 19, React Router, `react-oidc-context`    |
+| Auth     | Amazon Cognito (OIDC)                           |
+| API      | Amazon API Gateway + AWS Lambda (Python)        |
+| Data     | Amazon DynamoDB (device records), Amazon S3 (certificates) |
+| PDFs     | ReportLab                                       |
+| Hosting  | AWS Amplify                                     |
 
-### `npm test`
+## Project structure
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+```
+src/
+  App.js                        Worker portal, supervisor dashboard, device lookup
+  index.js                      Cognito / OIDC configuration
+scripts/
+  generate_cert_lambda.py       Lambda: builds an HTML compliance certificate and uploads it to S3
+  generate_cert_pdf_lambda.py   Lambda: builds the PDF version of the certificate with ReportLab
+  nwipe-report.sh               ShredOS hook that reports wipe results to the API
+amplify/                        Amplify hosting configuration
+```
 
-### `npm run build`
+## Running locally
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+Requires Node.js 18 or later.
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+```bash
+npm install
+npm start
+```
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+The app runs at http://localhost:3000. To point it at your own AWS resources, update:
 
-### `npm run eject`
+- the Cognito `authority`, `client_id` and `redirect_uri` in `src/index.js` (set `redirect_uri` to `http://localhost:3000` to sign in locally)
+- `API_URL` in `src/App.js`
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+## Reporting wipes from ShredOS
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+Copy `scripts/nwipe-report.sh` onto the ShredOS USB, then set the device ID and API key before starting a wipe:
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+```bash
+export CITYSERVE_DEVICE_ID=<device-id>
+export CITYSERVE_API_KEY=<api-key>
+```
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+When nwipe finishes, the script reads its log and marks the device record as passed or failed.
